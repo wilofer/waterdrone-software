@@ -1,0 +1,56 @@
+\relax 
+\@writefile{toc}{\contentsline {section}{\numberline {1}Scope and conventions}{1}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{How this document is organised.}{1}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {2}Data flow, relations and dependencies}{2}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {1}{\ignorespaces Dependencies. Nothing imports upwards.}}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Rules.}{2}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {3}Files to create and libraries to use}{3}{}\protected@file@percent }
+\newlabel{sec:files}{{3}{3}{}{}{}}
+\@writefile{toc}{\contentsline {paragraph}{Libraries to use.}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Data objects and how they relate.}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {4}What is assumed to exist}{3}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {5}Package \texttt  {physics}}{3}{}\protected@file@percent }
+\newlabel{sec:physics}{{5}{3}{}{}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.1}From the explanation to the code}{3}{}\protected@file@percent }
+\@writefile{lof}{\contentsline {figure}{\numberline {1}{\ignorespaces Data objects and their relations. $n$ samples, $G$ global parameters, $N$ sources, $P$ per-source parameters ($x,y,z,w,\dots  $), $m$ triangles, $L$ levels, $k$ points of a polyline. White boxes are data objects, orange boxes the functions to write, grey boxes what the caller supplies. Arrows go from what a function takes to what it makes. Objects private to a function are not shown (Appendix~A).}}{4}{}\protected@file@percent }
+\newlabel{fig:data}{{1}{4}{}{}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {5.2}\texttt  {physics/models.py}}{4}{}\protected@file@percent }
+\newlabel{sec:model}{{5.2}{4}{}{}{}}
+\@writefile{lot}{\contentsline {table}{\numberline {2}{\ignorespaces Output of \texttt  {setup}. $\operatorname  {range}(v)=\max v-\min v$. Do not bound $u_\infty $ from above by $\min v$: noise pushes some values below the true background and the fit then sticks at the bound.}}{5}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {6}Package \texttt  {inversion}}{5}{}\protected@file@percent }
+\newlabel{sec:inv}{{6}{5}{}{}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {6.1}\texttt  {inversion/fit.py}}{5}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\texttt  {fit\_n\_sources}.}{6}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{\texttt  {fit\_sources}: how $N$ is found.}{6}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {7}Package \texttt  {isolines}}{7}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.1}\texttt  {isolines/triangulation.py}}{7}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {7.2}\texttt  {isolines/contours.py}}{7}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {8}Done when}{8}{}\protected@file@percent }
+\newlabel{sec:done}{{8}{8}{}{}{}}
+\@writefile{toc}{\contentsline {section}{\numberline {A}Every function and every object}{9}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{The data.}{9}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {A.1}The objects in this example}{9}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {A.2}Package \texttt  {physics}}{9}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {A.3}Package \texttt  {inversion}}{9}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {A.4}Package \texttt  {isolines}: the objects inside one call}{10}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {A.5}Package \texttt  {isolines}: the worked example}{10}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {A.6}Where the objects live}{11}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {section}{\numberline {B}Physics model, triangulation and isolines}{12}{}\protected@file@percent }
+\newlabel{sec:theory}{{B}{12}{}{}{}}
+\@writefile{toc}{\contentsline {subsection}{\numberline {B.1}The physical model (lecture T5)}{12}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {B.1.1}The field and its equation}{12}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {3}{\ignorespaces Symbols. For temperature $D$ is the thermal diffusivity $a=\lambda /(\rho c)$ and $Q$ is the heater power divided by $\rho c$.}}{12}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {B.1.2}One source and several sources}{12}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{One point source.}{12}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {paragraph}{Several sources.}{12}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {B.1.3}The unknowns of the problem}{13}{}\protected@file@percent }
+\@writefile{lot}{\contentsline {table}{\numberline {4}{\ignorespaces What has to be found. Equation~(4) has $1+4N$ unknown numbers, equation~(7) has $3+4N$.}}{13}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {B.1.4}What the measurements can and cannot determine}{13}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {B.1.5}The criterion for the best fit}{13}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {B.1.6}Where the model holds}{13}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {B.1.7}A source in a current}{14}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {B.1.8}Extended sources (explained, not used)}{14}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsubsection}{\numberline {B.1.9}In short}{14}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {B.2}Triangulation (Delaunay)}{14}{}\protected@file@percent }
+\@writefile{toc}{\contentsline {subsection}{\numberline {B.3}How the isolines are built}{15}{}\protected@file@percent }
+\gdef \@abspage@last{15}

@@ -6,8 +6,9 @@
 \usepackage{array}
 \usepackage{xcolor}
 \usepackage{listings}
+\usepackage{needspace}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta}
+\usetikzlibrary{arrows.meta,fit}
 \usepackage[obeyspaces,spaces]{url}
 \urlstyle{tt}
 
@@ -49,34 +50,36 @@ This document specifies three packages of the analysis app (inside
 the planned app (\path{normalization}, \path{pipeline}, \path{viz}, \path{gui}) is
 needed now, and nothing else should be written yet.
 
-\paragraph{How this document is organised.} The physics \emph{explanation} and the
-\emph{file creation} are kept apart on purpose:
+\paragraph{How this document is organised.} What to \emph{create} and the \emph{explanation}
+behind it are kept apart on purpose:
 
 \begin{center}\small
-\begin{tabular}{@{}l l p{9.6cm}@{}}
+\begin{tabular}{@{}l l p{9.0cm}@{}}
 \toprule
 Part & Sections & Content \\
 \midrule
 \textcolor{ovcolor}{\textbf{I -- Overview}} & 1--2 &
    Scope, conventions, data flow and dependencies. \\
-\textcolor{expcolor}{\textbf{II -- Physics model}} & 3 &
-   \textbf{Explanation only.} Where the formulas come from, what they mean, when they
-   hold. It contains no file names, function names or code, and \textbf{nothing in it is
-   to be coded by itself}. \\
-\textcolor{newcolor}{\textbf{III -- What to create}} & 4--9 &
+\textcolor{newcolor}{\textbf{II -- What to create}} & 3--8 &
    \textbf{All the work.} Files, functions, signatures, examples and acceptance checks.
-   This is the only place that says what to write; it refers to formulas of Part II by
-   their number. \\
+   This is the only place that says what to write; it refers to formulas of Appendix~B
+   by their number. \\
+\textcolor{ovcolor}{\textbf{Appendix A -- Worked example}} & A &
+   The real output of every function and every object, for one data set. Examples only. \\
+\textcolor{expcolor}{\textbf{Appendix B -- Background}} & B &
+   \textbf{Explanation only.} The physics model (where the formulas come from, when they
+   hold), the triangulation and how the isolines are built. \textbf{Nothing in it is to
+   be coded by itself.} \\
 \bottomrule
 \end{tabular}
 \end{center}
 
 \begin{itemize}
-\item \textbf{Simplicity first.} Write only what is listed in Part III. If in doubt, do
+\item \textbf{Simplicity first.} Write only what is listed in Part II. If in doubt, do
       not write it. \textbf{No tests} are written in this step.
 \item \textbf{No data validation.} Assume well-formed arrays.
 \item \textbf{Plain arrays in, plain arrays out.} The three packages never see a
-      \path{Sample}; they take numpy arrays (Table~\ref{tab:arrays} in Section~\ref{sec:files}). Choosing
+      \path{Sample}; they take numpy arrays (Figure~\ref{fig:data} in Section~\ref{sec:files}). Choosing
       one parameter of a \path{Sample} and dropping its empty (NaN) cells is the
       caller's job (the later \path{pipeline}); all arrays given to these packages
       are finite.
@@ -167,186 +170,9 @@ Package & Imports (in app) & Used by & Takes & Returns \\
 
 
 \clearpage
-\partbanner{expcolor}{Part II}{Physics model -- explanation only}{Why the model has the form it has
-(lecture T5). \textbf{Nothing in this part is to be coded as it stands:} it has no file names or
-function names. Part III turns the results into code.}
-
-\section{The physical model (lecture T5)}
-\label{sec:theory}
-
-\subsection{The field and its equation}
-
-The three groups of water parameters -- pollutant concentration, acidity and
-temperature -- are all ``an amount of something per unit volume'' carried by
-particles, so they obey the same equation. Write $u(x,y,z,t)$ for that field.
-Two ideas are enough: particles do not disappear (continuity), and they spread
-from crowded to empty places (Fick's law):
-\[
-\frac{\partial u}{\partial t}+\operatorname{div}\vec j=q,
-\qquad
-\vec j=-D\,\operatorname{grad}u
-\quad\Longrightarrow\quad
-\frac{\partial u}{\partial t}=D\,\Delta u+q ,
-\qquad
-\Delta u=\frac{\partial^2u}{\partial x^2}+\frac{\partial^2u}{\partial y^2}+\frac{\partial^2u}{\partial z^2}.
-\tag{1}
-\]
-After a long, steady emission nothing changes in time, $\partial u/\partial t=0$:
-\[
-D\,\Delta u=-q \quad(\text{Poisson, with sources}),\qquad
-\Delta u=0 \quad(\text{Laplace, between the sources}).
-\tag{2}
-\]
-This is the working equation: it contains no time, so one survey is a snapshot,
-and it is linear, so solutions of different sources add up.
-
-\begin{table}[h]
-\centering\small
-\begin{tabular}{@{}l p{8.4cm} l@{}}
-\toprule
-Symbol & Meaning & Unit \\
-\midrule
-$u$ & field: concentration (mg/L $=$ g/m$^3$), ion concentration, or temperature & $[u]$ \\
-$u_\infty$ & background value far from all sources & $[u]$ \\
-$D$ & diffusion coefficient (effective, turbulent, in a lake: $10^{-5}\dots10^{-2}$) & m$^2$/s \\
-$Q_i$ & power of point source $i$ (amount emitted per second) & $[u]\,$m$^3$/s \\
-$w_i=Q_i/(4\pi D)$ & strength of source $i$ & $[u]\,$m \\
-$\vec r_i=(x_i,y_i,z_i)$ & position of source $i$ (depth $z_i\ge0$) & m \\
-$\vec v$ & velocity of the current & m/s \\
-$\vec\kappa=\vec v/(2D)$ & current relative to diffusion; $|\vec\kappa|=1/\ell$ & 1/m \\
-\bottomrule
-\end{tabular}
-\caption{Symbols. For temperature $D$ is the thermal diffusivity
-$a=\lambda/(\rho c)$ and $Q$ is the heater power divided by $\rho c$.}
-\end{table}
-
-\subsection{One source and several sources}
-
-\paragraph{One point source.}
-By symmetry $u$ depends only on the distance $r$ from the source, so the flux
-through every sphere is the source power: $j(r)\cdot4\pi r^2=Q$. With
-$\Delta u=0$ for $r>0$ and $u\to u_\infty$ far away this gives
-\[
-u(r)=u_\infty+\frac{Q}{4\pi D\,r}.
-\tag{3}
-\]
-Check of units: $[Q]/([D][r])=(\mathrm{g/s})/((\mathrm{m^2/s})\,\mathrm m)=\mathrm{g/m^3}$.
-The same equation and solution describe the electric potential
-($u\leftrightarrow\varphi$, $D\leftrightarrow\varepsilon_0$, $Q\leftrightarrow q$):
-this is the form $Q_i/(4\pi\varepsilon_0|\vec r-\vec r_i|)$ of the handwritten
-note, and $\sigma$ (conductivity) plays the same role for an electric current.
-
-\paragraph{Several sources.} Equation~(2) is linear, so the sources add up. With
-sources at $\vec r_i$ and a sample at $\vec r_k=(x_k,y_k,z_k)$ the model field is
-\begin{equation}
-u_T(\vec r_k)=u_\infty+\sum_{i=1}^{N}\frac{w_i}{r_{ki}},\qquad
-r_{ki}=\sqrt{(x_k-x_i)^2+(y_k-y_i)^2+(z_k-z_i)^2},\qquad w_i=\frac{Q_i}{4\pi D}\ge0 .
-\tag{4}
-\end{equation}
-Sample and source depths are measured the same way (metres below the surface,
-positive down), and $r$ is the three-dimensional distance. This is the field used
-throughout, and exactly the field used to generate the synthetic phase-1 samples
-(there $u_\infty=0$). The number of sources $N$ is a property of the lake and is
-\emph{not known in advance}.
-
-\subsection{What the measurements can and cannot determine}
-
-Equation~(3) contains $Q$ and $D$ only as the ratio $w=Q/(4\pi D)$, so measurements
-determine $w_i$, $u_\infty$ and the positions, \emph{never $Q_i$ and $D$ separately}.
-No physical constants therefore appear in the working formulas: all of them are
-inside $w_i$. $Q_i$ follows only if $D$ is known from elsewhere, and vice versa.
-
-\subsection{The criterion for the best fit}
-
-For measured values $u_e(\vec r_k)$ at $K$ points the misfit is
-\[
-S=\sum_{k=1}^{K}\bigl(u_T(\vec r_k)-u_e(\vec r_k)\bigr)^2 .
-\tag{5}
-\]
-The best choice of $u_\infty$, positions and strengths -- and, if it is not known, of
-the number of sources $N$ -- is the one with the smallest $S$ (the minimum gives
-$u_T^{\min}$ of the handwritten note). A true source that is missing from the model
-raises $S$ strongly; an extra one on noisy data lowers it only slightly.
-
-\subsection{Where the model holds}
-
-\begin{itemize}
-\item \textbf{Input is a concentration-like quantity.} For acidity the field is
-      $[\mathrm H^+]=10^{-\mathrm{pH}}$, not the pH itself (pH is a logarithm and
-      logarithms do not add); the conversion has to be done before such data are
-      compared with the model.
-\item Stationary state; homogeneous, isotropic water with one constant $D$;
-      dilute impurity; no reaction, decay or settling; unbounded water. A source
-      \emph{on} the surface emits into a half-space, $j\cdot2\pi r^2=Q$, and
-      gives the same formula with $w=Q/(2\pi D)$ (twice the concentration): only
-      the meaning of $w$ changes. Reflections of deeper sources at surface,
-      bottom and shore are not modelled.
-\item Far field: the formula is meant for distances much larger than the source
-      size ($u\to\infty$ at $r\to0$ is a sign that the point model fails there)
-      and not much larger than the depth $H$ (beyond that the spreading becomes
-      horizontal and the $1/r$ law turns into a logarithmic one).
-\end{itemize}
-
-\subsection{A source in a current}
-
-A uniform current $\vec v$ adds transport by the water, $\vec j=u\vec v-D\operatorname{grad}u$:
-\[
-\frac{\partial u}{\partial t}+\vec v\cdot\operatorname{grad}u=D\,\Delta u+q .
-\tag{6}
-\]
-For a steady point source the solution is
-\[
-u=u_\infty+\frac{Q}{4\pi D\,r}\exp\!\Bigl[-\frac{r}{\ell}\,(1-\cos\theta)\Bigr],\qquad
-\ell=\frac{2D}{v},
-\]
-where $\theta$ is the angle between the current and the direction from the source
-to the sample ($\theta=0$ downstream, the factor is 1; upstream it is $e^{-2r/\ell}$).
-Since $r\cos\theta=\hat v\cdot(\vec r_k-\vec r_i)$ and $1/\ell=|\vec\kappa|$, the field
-of $N$ sources in a horizontal current $\vec\kappa=(\kappa_x,\kappa_y,0)$ is
-\begin{equation}
-u_T(\vec r_k)=u_\infty+\sum_{i=1}^{N}\frac{w_i}{r_{ki}}
-\exp\!\bigl[\kappa_x(x_k-x_i)+\kappa_y(y_k-y_i)-|\vec\kappa|\,r_{ki}\bigr].
-\tag{7}
-\end{equation}
-The current is the same for all sources, so $\kappa_x,\kappa_y$ are properties of the
-lake, not of a source; $\vec\kappa=0$ gives equation~(4). The current matters only at
-distances $r$ of the order of $\ell$ or more (for $D=10^{-2}$~m$^2$/s and $v=2$~mm/s: $\ell=10$~m).
-Again only the ratios $w=Q/(4\pi D)$ and $\kappa=v/(2D)$ are determined.
-
-\subsection{Extended sources (explained, not used)}
-
-A real source has a size, and its far field is a series
-$u-u_\infty=\frac1{4\pi D}\bigl[\frac{m_0}{r}+\frac{m_1\cos\theta}{r^2}+
-\frac{m_2(3\cos^2\theta-1)/2}{r^3}+\dots\bigr]$ (point, dipole, quadrupole, \dots;
-$m_0=Q$). These terms matter only at $r\sim a$ (source size), and each adds one more
-parameter per source. In a numerical test (two sources with a vertical dipole term,
-geometry of the synthetic lakes) the fit reached a small misfit but with the source
-depth wrong by 19~m and $m_1$ wrong by $10^4$: for surveys at $z=1\dots10$~m the dipole
-term is almost degenerate with depth and strength. These corrections are therefore
-\emph{not used}. (The lecture's $z$ axis points up and ours points down, so $\cos\theta$ in
-the dipole term changes sign; equation~(7) is for a horizontal current and is not affected.)
-
-\subsection{In short}
-
-\begin{center}
-\fcolorbox{expcolor}{expcolor!8}{\parbox{0.93\linewidth}{\small
-\textbf{The working model.}
-\begin{itemize}\itemsep=0pt
-\item Field of $N$ point sources: equation~(4); in a uniform horizontal current:
-      equation~(7).
-\item Unknowns: the background $u_\infty$, for each source its position and strength
-      $w_i$, and (with a current) $\kappa_x,\kappa_y$. $N$ itself is also unknown.
-\item Determined by data: $w=Q/(4\pi D)$ and $\kappa=v/(2D)$ -- never $Q$, $D$, $v$ alone.
-\item Criterion: least squares, equation~(5).
-\item Valid for: a stationary state, uniform water, distances well above the source
-      size; the input is a concentration-like quantity.
-\end{itemize}}}
-\end{center}
-
-\clearpage
-\partbanner{newcolor}{Part III}{What to create}{Files, functions, signatures, examples and acceptance
+\partbanner{newcolor}{Part II}{What to create}{Files, functions, signatures, examples and acceptance
 checks. Everything to be written is specified here and only here. Formula numbers refer to
-Part II.}
+Appendix B.}
 
 \section{Files to create and libraries to use}
 \label{sec:files}
@@ -381,32 +207,101 @@ src/analysis_app/
 \noindent \path{scipy} is a new dependency of the project; add it to the project's
 list of dependencies.
 
-\paragraph{Arrays that cross package boundaries.} All three packages exchange only the arrays of Table~\ref{tab:arrays}.
+\paragraph{Data objects and how they relate.} Figure~\ref{fig:data} shows every object that is
+created -- its name, type and shape -- which function makes it and which function uses it.
 
-\begin{table}[h]
-\centering\small
-\begin{tabular}{@{}l l p{9.2cm}@{}}
-\toprule
-Name & Shape & Meaning \\
-\midrule
-\path{x, y, z, v} & $(n,)$ & Sample coordinates (m), depth (m, positive down) and
-                    parameter values; all finite. \\
-\path{xyz}        & $(n,3)$ & \path{np.column_stack([x, y, z])}. \\
-\path{glob}       & $(G,)$ & Global parameters of a model (the same for all sources),
-                    e.g.\ the background $u_\infty$. $G$ depends on the model. \\
-\path{src}        & $(N,P)$ & One row per source. Columns: $x_i, y_i, z_i$, then the
-                    other per-source parameters of the model (strength $w_i$, \dots);
-                    $P$ depends on the model. The number of sources $N$ is \emph{not
-                    known in advance}: it is found by \path{inversion}. \\
-\path{tris}       & $(m,3)$ int & Vertex indices into \path{x, y, v}. \\
-\path{levels}     & $(L,)$ & Values at which isolines are wanted. \\
-polyline          & $(k,2)$ & Points $(x,y)$ in order; for a closed isoline the
-                    first point is repeated at the end. \\
-\bottomrule
-\end{tabular}
-\caption{Arrays that cross package boundaries.}
-\label{tab:arrays}
-\end{table}
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+\tikzset{
+  dat/.style={draw=black!65, fill=white, rounded corners=1pt, text width=4.25cm, inner sep=2.5pt,
+              align=left, font=\scriptsize},
+  datc/.style={dat, fill=black!8},
+  fun/.style={draw=newcolor, line width=0.8pt, fill=newcolor!8, rounded corners=2pt,
+              text width=4.25cm, inner sep=2.5pt, align=left, font=\scriptsize},
+  rel/.style={-{Stealth[length=1.8mm]}, thick},
+  opt/.style={-{Stealth[length=1.8mm]}, thick, dashed},
+  rl/.style={font=\scriptsize\itshape, text=black!70, inner sep=1pt},
+  lane/.style={font=\footnotesize\bfseries, text=black!70},
+}
+% lane titles
+
+% input from the caller
+\node[datc, text width=12.6cm] (inp) at (0,-0.75) {\textbf{given by the caller} (later: \texttt{pipeline}); one measured parameter, empty cells already dropped\\
+ \textbf{\texttt{x, y, z, v}} \hfill \textit{float, $(n,)$}\\ positions in local metres, depth in metres (positive down), measured values; all finite\\
+ \textbf{\texttt{xyz}} \hfill \textit{float, $(n,3)$}\\ \texttt{column\_stack([x, y, z])}};
+
+\begin{scope}[yshift=-0.55cm]
+% ---------------- inversion lane
+\node[fun] (fs) at (-5.5,-2.5) {\textbf{\texttt{fit\_sources}} \texttt{(model, xyz, v)}\\ number of sources unknown: tries $N=1,2,\dots$, keeps the best};
+\node[fun] (fn) at (-5.5,-4.35) {\textbf{\texttt{fit\_n\_sources}} \texttt{(model, xyz, v, n\_sources)}\\ fits a given $N$; evaluates \texttt{model.func} in every iteration};
+\node[dat] (glob) at (-5.5,-6.15) {\textbf{\texttt{glob}} \hfill \textit{float, $(G,)$}\\ global parameters; \texttt{glob[0]} is $u_\infty$ (both functions)};
+\node[dat] (src)  at (-5.5,-7.2) {\textbf{\texttt{src}} \hfill \textit{float, $(N,P)$}\\ one row per source: $x,y,z,w,\dots$; sorted by $w$ (both functions)};
+\node[dat] (S)    at (-5.5,-8.25) {\textbf{\texttt{S}} \hfill \textit{float}\\ misfit (5) of that fit (from \texttt{fit\_n\_sources})};
+\node[dat] (Sl)   at (-5.5,-9.3) {\textbf{\texttt{S\_list}} \hfill \textit{list of $N$ floats}\\ $S$ for $1,2,\dots,N$ sources (from \texttt{fit\_sources})};
+\node[draw=black!40, dashed, rounded corners=2pt, inner sep=4pt, fit=(glob)(src)(S)(Sl)] (ret) {};
+
+% ---------------- physics lane
+\node[dat] (models) at (0,-2.5) {\textbf{\texttt{MODELS}} \hfill \textit{dict}\\ name $\to$ \texttt{Model}: \texttt{"point"}, \texttt{"point\_flow"}};
+\node[dat] (model) at (0,-3.7) {\textbf{\texttt{Model}} \hfill \textit{NamedTuple}\\ one model: \texttt{func}, \texttt{glob\_names}, \texttt{src\_names}, \texttt{setup}};
+\node[fun, text width=2.05cm] (setup) at (-1.3,-5.2) {\textbf{\texttt{setup}}\\ \texttt{(E, v)}\\ start, limits, scale};
+\node[fun, text width=2.05cm] (func) at (1.3,-5.2) {\textbf{\texttt{func}}\\ \texttt{(glob, src, xyz)}\\ field of the model};
+\node[dat, text width=2.05cm] (spec) at (-1.3,-7.0) {\textbf{\texttt{glob\_spec, src\_spec}}\\ \textit{lists of tuples}\\ (start, lower, upper, scale)};
+\node[dat, text width=2.05cm] (mval) at (1.3,-7.0) {\textbf{\texttt{model values}}\\ \textit{float, $(n,)$}\\ field at the samples};
+
+% ---------------- isolines lane
+\node[fun] (tri) at (5.5,-2.5) {\textbf{\texttt{triangulate}} \texttt{(x, y, max\_edge)}\\ Delaunay triangles; drops long ones if \texttt{max\_edge}};
+\node[dat] (tris) at (5.5,-3.7) {\textbf{\texttt{tris}} \hfill \textit{int, $(m,3)$}\\ corner indices of each triangle (rows into \texttt{x, y, v})};
+\node[datc] (lev) at (5.5,-4.85) {\textbf{\texttt{levels}} \hfill \textit{float, $(L,)$}\\ values wanted, chosen by the caller};
+\node[fun] (iso) at (5.5,-6.1) {\textbf{\texttt{isolines}} \texttt{(x, y, v, tris, levels)}\\ builds the lines from crossed triangles; \texttt{x, y, v} from the caller};
+\node[dat] (res) at (5.5,-7.7) {\textbf{\texttt{result}} \hfill \textit{dict}\\ level (float) $\to$ list of polylines; polyline: \textit{float, $(k,2)$}, ordered $(x,y)$, a closed line repeats its first point};
+\node[fun] (sm) at (5.5,-9.1) {\textbf{\texttt{smooth\_line}} \texttt{(polyline)}\\ optional, cosmetic};
+\node[dat] (smo) at (5.5,-10.15) {\textbf{\texttt{smoothed polyline}} \hfill \textit{float, $(k',2)$}};
+
+% ---------------- relations
+\draw[thick] (-5.5,-1.55) -- (5.5,-1.55);
+\draw[thick] (0,-0.55) -- (0,-1.55);
+\draw[rel] (-5.5,-1.55) -- (fs.north);
+\draw[rel] (5.5,-1.55) -- (tri.north);
+\node[rl, fill=white] at (-3.0,-1.55) {\texttt{xyz, v}};
+\node[rl, fill=white] at (3.0,-1.55) {\texttt{x, y} (and \texttt{v})};
+\draw[rel] (fs) -- node[rl,right] {calls, $N=1,2,\dots$} (fn);
+\draw[rel] (fn.south) -- (ret.north);
+\draw[rel] (fs.west) -- ++(-0.35,0) |- (ret.west);
+\draw[rel] (models) -- node[rl,right] {\texttt{MODELS[name]}} (model);
+\draw[rel] (model.south) -- ++(0,-0.3) -| (setup.north);
+\draw[rel] (model.south) -- ++(0,-0.3) -| (func.north);
+\draw[rel] (setup) -- (spec);
+\draw[rel] (func) -- (mval);
+\draw[rel] (model.west) -- ++(-0.45,0) |- node[rl,fill=white,pos=0.55] {model} (fs.east);
+\draw[rel] (spec.west) -- ++(-0.35,0) |- node[rl,fill=white,rotate=90,pos=0.5] {start, limits} (fn.east);
+\draw[rel] (tri) -- (tris);
+\draw[rel] (lev) -- (iso);
+\draw[rel] (tris.east) -- ++(0.35,0) |- (iso.east);
+\draw[rel] (iso) -- (res);
+\draw[rel] (res) -- node[rl,right] {one polyline} (sm);
+\draw[rel] (sm) -- (smo);
+\draw[opt] (mval.east) -- ++(0.45,0) |- (iso.west);
+
+% legend
+\node[fun, text width=2.2cm, minimum height=0.5cm] at (-5.9,-11.4) {function to write};
+\node[dat, text width=2.2cm, minimum height=0.5cm] at (-3.4,-11.4) {data object};
+\node[datc, text width=2.2cm, minimum height=0.5cm] at (-0.9,-11.4) {from the caller};
+\draw[rel] (0.8,-11.4) -- (1.7,-11.4); \node[rl, right] at (1.7,-11.4) {passed on};
+\draw[opt] (3.7,-11.4) -- (4.9,-11.4); \node[rl, right, text width=2.9cm] at (4.9,-11.4) {optional: model values instead of \texttt{v}};
+\end{scope}
+\node[lane] at (-5.5,0.35) {inversion};
+\node[lane] at (0,0.35)    {physics};
+\node[lane] at (5.5,0.35)  {isolines};
+\end{tikzpicture}
+
+\caption{Data objects and their relations. $n$ samples, $G$ global parameters, $N$ sources,
+$P$ per-source parameters ($x,y,z,w,\dots$), $m$ triangles, $L$ levels, $k$ points of a polyline.
+White boxes are data objects, orange boxes the functions to write, grey boxes what the caller
+supplies. Arrows go from what a function takes to what it makes. Objects private to a function
+are not shown (Appendix~A).}
+\label{fig:data}
+\end{figure}
 
 \section{What is assumed to exist}
 
@@ -418,7 +313,7 @@ polyline          & $(k,2)$ & Points $(x,y)$ in order; for a closed isoline the
       obtained.
 \item Test data in the repository-level \path{samples/} folder:
       \path{phase1_synthetic/reduced/*.csv} (five lakes generated with the field of
-      equation~(4), background $u_\infty=0$) with the true sources in
+      equation~(4) of Appendix~B, background $u_\infty=0$) with the true sources in
       \path{phase1_synthetic/config/*.txt} (lines
       \path{ORIGIN PARAM lat lon depth weight}), and the real Utah Lake files in
       \path{phase2_real/reduced/}.
@@ -429,16 +324,16 @@ polyline          & $(k,2)$ & Points $(x,y)$ in order; for a closed isoline the
 
 \subsection{From the explanation to the code}
 
-Part II is explanation; this table is the only link between it and the code.
+Appendix~\ref{sec:theory} is explanation; this table is the only link between it and the code.
 
 \begin{table}[h]
 \centering\small
 \begin{tabular}{@{}l l p{6.6cm}@{}}
 \toprule
-In Part II & In the code & Note \\
+In Appendix B & In the code & Note \\
 \midrule
 $u_e$, measured values & \path{v} & argument of the \path{inversion} functions \\
-$u_\infty$ & \path{glob}, name \path{u_inf} & first global parameter of every model \\
+$u_\infty$ & \path{glob}, name \path{u_inf} & first global parameter of every model; an unknown like the others, returned by \path{inversion} as \path{glob[0]} \\
 $x_i,y_i,z_i$ & \path{src} columns 0, 1, 2 & names \path{x, y, z} \\
 $w_i$ & \path{src} column 3 & name \path{w} \\
 $\kappa_x,\kappa_y$ & \path{glob}, names \path{kx, ky} & only in \path{"point_flow"} \\
@@ -450,10 +345,10 @@ equation (5) & residual in \path{inversion/fit.py} & \path{model.func(...) - v} 
 \end{tabular}
 \end{table}
 
-\noindent \textbf{Not to be coded}, although explained in Part II: the surface-source factor 2
+\noindent \textbf{Not to be coded}, although explained in Appendix~\ref{sec:theory}: the surface-source factor 2
 (only the meaning of $w$ changes), reflections, time dependence, the source size
 corrections $m_1,m_2,\dots$. The interface below would allow the last ones (more
-per-source columns, one more \path{setup} entry), but Section~\ref{sec:theory}
+per-source columns, one more \path{setup} entry), but Appendix~\ref{sec:theory}
 explains why they are not used.
 
 \subsection{\texttt{physics/models.py}}
@@ -537,6 +432,7 @@ array([7.071])                                # kappa = 0: same as "point"
 
 
 \section{Package \texttt{inversion}}
+\label{sec:inv}
 
 \subsection{\texttt{inversion/fit.py}}
 
@@ -552,7 +448,8 @@ fit_sources(model, xyz, v, n_max=6, n_starts=5, seed=0, gain=0.5, max_points=300
     -> (glob, src, S_list)
 \end{lstlisting}
 \begin{itemize}
-\item \path{fit_n_sources}: \path{glob} $(G,)$, \path{src} $(N,P)$ with rows
+\item \path{fit_n_sources}: \path{glob} $(G,)$, whose first entry \path{glob[0]} is always the
+      fitted background $u_\infty$; \path{src} $(N,P)$ with rows
       sorted by the column \path{w} (index~3) ascending, so the order is
       reproducible; $S$ is a Python float, $S=\sum(\text{residual})^2$.
 \item \path{fit_sources}: the number of sources is \path{len(src)};
@@ -702,7 +599,7 @@ repository); truth is read from the \path{ORIGIN} lines of the configs and
 converted with \path{latlon_to_xy(lat, lon, sample.ref_origin)}.
 
 \begin{enumerate}
-\item All examples above reproduce.
+\item All examples above and in Appendix~A reproduce.
 \item \textbf{Phase 1, inversion, model \path{point}.} For every parameter of the
       five synthetic lakes, \path{fit_sources} with default arguments returns the
       true number of sources, and for every true source position error
@@ -747,5 +644,487 @@ converted with \path{latlon_to_xy(lat, lon, sample.ref_origin)}.
       lake and the sources end on the bounds); only phase~1 validates the
       inversion.
 \end{enumerate}
+
+
+\clearpage
+\appendix
+\partbanner{ovcolor}{Appendix A}{Worked example}{One data set followed through every function:
+what each one returns and every object that exists afterwards. All output below is real
+(produced by the reference implementation; numpy printed with 4 decimals).}
+
+\section{Every function and every object}
+
+\paragraph{The data.} A grid of $21\times21$ samples, step 10~m, $x,y\in[-100,100]$,
+depth $z=2$~m, so $n=441$. The values come from the field of equation~(4) (Appendix~B) with
+$u_\infty=5$ and two sources $(x,y,z,w)=(-40,20,15,300)$ and $(50,-30,25,800)$; the same
+data as the inversion example in Section~\ref{sec:inv}.
+
+\subsection{The objects in this example}
+
+Every object that is created, with its type and shape, is in Figure~\ref{fig:data}. In this
+example: $n=441$ samples, so \path{x, y, z, v} are \path{(441,)} and \path{xyz} is
+\path{(441, 3)}; $G=1$ global parameter ($G=3$ for \path{point_flow}) and $N=2$ sources with
+$P=4$ columns, so \path{glob} is \path{(1,)} and \path{src} is \path{(2, 4)}; the
+triangulation has $m=800$ triangles, so \path{tris} is \path{(800, 3)}; there are $L=3$ levels.
+
+Inside the functions there are also private objects that the caller never sees:
+\path{d} and \path{r} in \path{_delta} (shapes \path{(441, 2, 3)} and \path{(441, 2)}), and
+\path{above}, \path{points} and \path{segments} in \path{isolines} (a boolean mask over the
+samples, a dictionary from each crossed edge to its crossing point, and a list of edge pairs).
+They are printed in A.2 and A.4.
+
+\subsection{Package \texttt{physics}}
+
+\begin{lstlisting}
+>>> list(MODELS)
+['point', 'point_flow']
+>>> m = MODELS["point"]
+>>> m._fields
+('func', 'glob_names', 'src_names', 'setup')
+>>> m.glob_names, m.src_names
+(('u_inf',), ('x', 'y', 'z', 'w'))                  # G = 1, P = 4
+>>> MODELS["point_flow"].glob_names
+('u_inf', 'kx', 'ky')                               # G = 3 (P is again 4)
+
+>>> E = max(np.ptp(x), np.ptp(y)); E                # the larger range of x and y
+200.0
+>>> m.setup(E, v)         # (glob_spec, src_spec), tuples are (start, lower, upper, scale)
+([(11.9785, -inf, inf, 30.695)],                    # u_inf: start = min(v), true value is 5
+ [(306.95, 0.0, inf, 306.95)])                      # w: start = 0.05 * E * range(v)
+>>> MODELS["point_flow"].setup(E, v)[0]
+[(11.9785, -inf, inf, 30.695),                      # u_inf
+ (0.0, -10.0, 10.0, 0.05),                          # kx
+ (0.0, -10.0, 10.0, 0.05)]                          # ky
+\end{lstlisting}
+\begin{lstlisting}
+>>> m.func(np.array([5.0]), true, xyz)              # glob, src, xyz -> model values
+array([12.0126, 12.353 , 12.713 , ..., 12.9808, 12.7577, 12.5214])      # shape (441,)
+
+>>> d, r = _delta(true, xyz)                        # private helper of models.py
+>>> d.shape, r.shape
+((441, 2, 3), (441, 2))                             # (sample, source, xyz), (sample, source)
+>>> r[0]
+array([134.792, 167.12 ])                           # sample 0 to source 0 and to source 1
+\end{lstlisting}
+
+\subsection{Package \texttt{inversion}}
+
+\noindent With the correct number of sources (noise-free data):
+\begin{lstlisting}
+>>> glob, src, S = fit_n_sources(m, xyz, v, n_sources=2)
+>>> glob                                            # the background u_inf is found, too
+array([5.])
+>>> src                                             # one row per source: x, y, z, w
+array([[-40.,  20.,  15., 300.],
+       [ 50., -30.,  25., 800.]])
+>>> S                                               # Python float
+1.0e-27
+>>> dict(zip(m.glob_names, glob))
+{'u_inf': 5.0}
+>>> [dict(zip(m.src_names, row)) for row in src]
+[{'x': -40.0, 'y': 20.0, 'z': 15.0, 'w': 300.0},
+ {'x': 50.0, 'y': -30.0, 'z': 25.0, 'w': 800.0}]
+
+>>> glob, src, S_list = fit_sources(m, xyz, v)      # N not given
+>>> len(src), S_list                                # S_list[k] belongs to k+1 sources
+(2, [3.3e+03, 1e-27])
+\end{lstlisting}
+
+\noindent With 1\% noise on every value (the result is no longer exact, $S$ stays above zero):
+\begin{lstlisting}
+>>> vn = v * (1 + 0.01 * np.random.default_rng(0).standard_normal(len(v)))
+>>> glob, src, S_list = fit_sources(m, xyz, vn)
+>>> glob
+array([5.0483])
+>>> src
+array([[-39.9169,  20.2598,  14.9554, 297.9022],
+       [ 50.0392, -30.0837,  24.873 , 797.251 ]])
+>>> S_list
+[3.292e+03, 18.39]
+\end{lstlisting}
+\noindent A third source was also tried; it did not halve $S$, so that fit was dropped and
+its $S$ is not in \path{S_list}.
+
+\noindent A model with more global parameters (data generated with $u_\infty=5$,
+$\kappa=(0.004,0.002)$ and the same sources):
+\begin{lstlisting}
+>>> f = MODELS["point_flow"]
+>>> vf = f.func(np.array([5.0, 0.004, 0.002]), true, xyz)
+>>> glob, src, S_list = fit_sources(f, xyz, vf)
+>>> glob                                            # u_inf, kx, ky: G = 3
+array([5.   , 0.004, 0.002])
+>>> src.shape                                       # still x, y, z, w per source
+(2, 4)
+>>> S_list
+[2.02e+03, 1.58e-27]
+\end{lstlisting}
+
+\Needspace{22\baselineskip}
+\subsection{Package \texttt{isolines}: the objects inside one call}
+
+\noindent A tiny example that can be checked by hand: four points, two triangles,
+level $L=0.5$.
+\begin{lstlisting}
+>>> x = np.array([0., 1., 1., 0.]);  y = np.array([0., 0., 1., 1.])
+>>> v = np.array([0., 1., 2., 1.]);  tris = np.array([[0, 1, 2], [0, 2, 3]])
+
+inside isolines(), level 0.5            (internal objects, not returned)
+above     = v >= 0.5                    [False  True  True  True]
+crossed   = triangles with mixed marks  [[0, 1, 2], [0, 2, 3]]
+points    = edge -> crossing point      {(0, 1): (0.5, 0.0),  (0, 2): (0.25, 0.25),
+                                         (0, 3): (0.0, 0.5)}
+segments  = pairs of edge keys          [((0, 1), (0, 2)), ((0, 2), (0, 3))]
+_chain(segments, points)                [array([[0.5, 0.], [0.25, 0.25], [0., 0.5]])]
+
+>>> isolines(x, y, v, tris, [0.5, 1.5])     # what the caller receives
+{0.5: [array([[0.5 , 0.  ], [0.25, 0.25], [0.  , 0.5 ]])],
+ 1.5: [array([[1.  , 0.5 ], [0.75, 0.75], [0.5 , 1.  ]])]}
+\end{lstlisting}
+\noindent The edge $(0,2)$ belongs to both triangles. Its crossing point is computed once
+($t=(0.5-0)/(2-0)=0.25$) and appears in both segments; this shared key is what lets
+\path{_chain} join the two segments into one polyline.
+
+\subsection{Package \texttt{isolines}: the worked example}
+
+\begin{lstlisting}
+>>> tris = triangulate(x, y)                        # x, y: the 441 grid points
+>>> tris.shape, tris.dtype
+((800, 3), dtype('int32'))                          # 2 * 20 * 20 triangles
+>>> tris[:3]                                        # indices of the three corners
+array([[41, 19, 20],
+       [19, 41, 40],
+       [26,  4,  5]], dtype=int32)
+
+>>> # the same grid with the quarter x > 0, y > 0 removed (341 points, an L-shaped lake)
+>>> triangulate(xn, yn).shape                       # convex hull: bridges across the notch
+(619, 3)
+>>> triangulate(xn, yn, max_edge=15).shape          # 18 bridging triangles dropped
+(601, 3)
+>>> triangulate(xn, yn, max_edge=10).shape          # too small: the 14.1 m diagonals fail
+(0, 3)
+
+>>> result = isolines(x, y, v, tris, [18.0, 25.0, 40.0])
+>>> list(result)
+[18.0, 25.0, 40.0]
+>>> {L: [ln.shape for ln in lines] for L, lines in result.items()}
+{18.0: [(101, 2)], 25.0: [(55, 2), (29, 2)], 40.0: [(10, 2)]}
+>>> result[25.0][0][:3]                             # first polyline of level 25: (x, y) rows
+array([[ 26.4262, -63.5738],
+       [ 22.2913, -60.    ],
+       [ 20.8302, -59.1698]])
+>>> np.array_equal(result[25.0][0][0], result[25.0][0][-1])      # closed loop
+True
+>>> np.array_equal(result[18.0][0][0], result[18.0][0][-1])      # open line
+False
+
+>>> smooth = smooth_line(result[25.0][0])
+>>> smooth.shape                                    # 3 points for each of the 55 input points
+(165, 2)
+>>> smooth[:2]
+array([[ 22.2892, -61.0159],
+       [ 21.0618, -60.3506]])
+>>> np.allclose(smooth[0], smooth[-1])              # a closed line stays closed
+True
+\end{lstlisting}
+
+\noindent Reading the result: level 18 is one open line that leaves the surveyed area at
+$x=100$ on both ends (from $(100,-75.25)$ to $(100,18.92)$). Level 25 gives two closed
+loops, the first around the stronger source at $(50,-30)$, the second around the weaker
+one at $(-40,20)$. Level 40 is a single small loop around the stronger source.
+Calling \path{isolines} with the fitted values \path{m.func(glob, src, xyz)} instead of
+\path{v} returns the same kind of dictionary for the fitted field.
+
+\subsection{Where the objects live}
+
+All objects above are ordinary variables of the program that calls the functions (later
+the \path{pipeline}). \path{physics}, \path{inversion} and \path{isolines} write nothing to
+files, keep nothing between calls and do not change their inputs. If results have to
+outlive the program, saving them is the caller's job.
+
+
+\clearpage
+\partbanner{expcolor}{Appendix B}{Background -- explanation only}{Why the physics model has the form it
+has (lecture T5), what the triangulation is, and how the isolines are built. Nothing in this
+appendix is to be coded as it stands: what to write is specified in Part II (Sections 3--8).}
+
+\section{Physics model, triangulation and isolines}
+\label{sec:theory}
+
+\subsection{The physical model (lecture T5)}
+
+\subsubsection{The field and its equation}
+
+The three groups of water parameters -- pollutant concentration, acidity and
+temperature -- are all ``an amount of something per unit volume'' carried by
+particles, so they obey the same equation. Write $u(x,y,z,t)$ for that field.
+Two ideas are enough: particles do not disappear (continuity), and they spread
+from crowded to empty places (Fick's law):
+\[
+\frac{\partial u}{\partial t}+\operatorname{div}\vec j=q,
+\qquad
+\vec j=-D\,\operatorname{grad}u
+\quad\Longrightarrow\quad
+\frac{\partial u}{\partial t}=D\,\Delta u+q ,
+\qquad
+\Delta u=\frac{\partial^2u}{\partial x^2}+\frac{\partial^2u}{\partial y^2}+\frac{\partial^2u}{\partial z^2}.
+\tag{1}
+\]
+After a long, steady emission nothing changes in time, $\partial u/\partial t=0$:
+\[
+D\,\Delta u=-q \quad(\text{Poisson, with sources}),\qquad
+\Delta u=0 \quad(\text{Laplace, between the sources}).
+\tag{2}
+\]
+This is the working equation: it contains no time, so one survey is a snapshot,
+and it is linear, so solutions of different sources add up.
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}l p{8.4cm} l@{}}
+\toprule
+Symbol & Meaning & Unit \\
+\midrule
+$u$ & field: concentration (mg/L $=$ g/m$^3$), ion concentration, or temperature & $[u]$ \\
+$u_\infty$ & background value far from all sources & $[u]$ \\
+$D$ & diffusion coefficient (effective, turbulent, in a lake: $10^{-5}\dots10^{-2}$) & m$^2$/s \\
+$Q_i$ & power of point source $i$ (amount emitted per second) & $[u]\,$m$^3$/s \\
+$w_i=Q_i/(4\pi D)$ & strength of source $i$ & $[u]\,$m \\
+$\vec r_i=(x_i,y_i,z_i)$ & position of source $i$ (depth $z_i\ge0$) & m \\
+$\vec v$ & velocity of the current & m/s \\
+$\vec\kappa=\vec v/(2D)$ & current relative to diffusion; $|\vec\kappa|=1/\ell$ & 1/m \\
+\bottomrule
+\end{tabular}
+\caption{Symbols. For temperature $D$ is the thermal diffusivity
+$a=\lambda/(\rho c)$ and $Q$ is the heater power divided by $\rho c$.}
+\end{table}
+
+\subsubsection{One source and several sources}
+
+\paragraph{One point source.}
+By symmetry $u$ depends only on the distance $r$ from the source, so the flux
+through every sphere is the source power: $j(r)\cdot4\pi r^2=Q$. With
+$\Delta u=0$ for $r>0$ and $u\to u_\infty$ far away this gives
+\[
+u(r)=u_\infty+\frac{Q}{4\pi D\,r}.
+\tag{3}
+\]
+Check of units: $[Q]/([D][r])=(\mathrm{g/s})/((\mathrm{m^2/s})\,\mathrm m)=\mathrm{g/m^3}$.
+The same equation and solution describe the electric potential
+($u\leftrightarrow\varphi$, $D\leftrightarrow\varepsilon_0$, $Q\leftrightarrow q$):
+this is the form $Q_i/(4\pi\varepsilon_0|\vec r-\vec r_i|)$ of the handwritten
+note, and $\sigma$ (conductivity) plays the same role for an electric current.
+
+\paragraph{Several sources.} Equation~(2) is linear, so the sources add up. With
+sources at $\vec r_i$ and a sample at $\vec r_k=(x_k,y_k,z_k)$ the model field is
+\begin{equation}
+u_T(\vec r_k)=u_\infty+\sum_{i=1}^{N}\frac{w_i}{r_{ki}},\qquad
+r_{ki}=\sqrt{(x_k-x_i)^2+(y_k-y_i)^2+(z_k-z_i)^2},\qquad w_i=\frac{Q_i}{4\pi D}\ge0 .
+\tag{4}
+\end{equation}
+Sample and source depths are measured the same way (metres below the surface,
+positive down), and $r$ is the three-dimensional distance. This is the field used
+throughout, and exactly the field used to generate the synthetic phase-1 samples
+(there $u_\infty=0$). The number of sources $N$ is a property of the lake and is
+\emph{not known in advance}.
+
+\subsubsection{The unknowns of the problem}
+
+Everything that is not given in advance is a parameter of the system, and all of them
+are found from the measured values in one common fit (criterion~(5) below). The
+background level $u_\infty$ is one of them, on the same footing as the positions and
+strengths of the sources:
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{@{}l l l p{7.4cm}@{}}
+\toprule
+Unknown & Symbol & How many & Meaning \\
+\midrule
+Background level & $u_\infty$ & 1 & value of the field far from all sources, i.e.\ what a clean
+   lake would show; found from the measurements, not assumed to be zero and not entered
+   by hand; one value for each measured parameter (PARAM1, PARAM2, \dots) \\
+Source position & $x_i,y_i,z_i$ & $3N$ & where source $i$ is (depth $z_i\ge0$) \\
+Source strength & $w_i$ & $N$ & how strongly source $i$ emits, $w_i=Q_i/(4\pi D)$ \\
+Current (second model only) & $\kappa_x,\kappa_y$ & 2 & the same for all sources \\
+Number of sources & $N$ & 1 & not a continuous quantity: found by comparing fits with
+   $1,2,3,\dots$ sources \\
+\bottomrule
+\end{tabular}
+\caption{What has to be found. Equation~(4) has $1+4N$ unknown numbers, equation~(7)
+has $3+4N$.}
+\end{table}
+
+\noindent A single sample is never the background: it always contains the tails $w_i/r$
+of all sources, which fall off only as $1/r$ and do not reach zero inside a lake. With a
+wrong $u_\infty$ the strengths and positions come out wrong, so $u_\infty$ is fitted
+together with the rest. In the phase-1 samples $u_\infty=0$ by construction; in real data
+it is not; in the worked example of Appendix~A it is 5. In noise-free data every sample is
+at least $u_\infty$ (the sources only add), so the smallest measured value is an upper
+limit for $u_\infty$; it is used as the first guess, not as a bound, because noise can push
+values below it.
+
+\subsubsection{What the measurements can and cannot determine}
+
+Equation~(3) contains $Q$ and $D$ only as the ratio $w=Q/(4\pi D)$, so measurements
+determine $w_i$, $u_\infty$ and the positions, \emph{never $Q_i$ and $D$ separately}.
+No physical constants therefore appear in the working formulas: all of them are
+inside $w_i$. $Q_i$ follows only if $D$ is known from elsewhere, and vice versa.
+
+\subsubsection{The criterion for the best fit}
+
+For measured values $u_e(\vec r_k)$ at $K$ points the misfit is
+\[
+S=\sum_{k=1}^{K}\bigl(u_T(\vec r_k)-u_e(\vec r_k)\bigr)^2 .
+\tag{5}
+\]
+The best choice of $u_\infty$, positions and strengths -- and, if it is not known, of
+the number of sources $N$ -- is the one with the smallest $S$ (the minimum gives
+$u_T^{\min}$ of the handwritten note). A true source that is missing from the model
+raises $S$ strongly; an extra one on noisy data lowers it only slightly.
+
+\subsubsection{Where the model holds}
+
+\begin{itemize}
+\item \textbf{Input is a concentration-like quantity.} For acidity the field is
+      $[\mathrm H^+]=10^{-\mathrm{pH}}$, not the pH itself (pH is a logarithm and
+      logarithms do not add); the conversion has to be done before such data are
+      compared with the model.
+\item Stationary state; homogeneous, isotropic water with one constant $D$;
+      dilute impurity; no reaction, decay or settling; unbounded water. A source
+      \emph{on} the surface emits into a half-space, $j\cdot2\pi r^2=Q$, and
+      gives the same formula with $w=Q/(2\pi D)$ (twice the concentration): only
+      the meaning of $w$ changes. Reflections of deeper sources at surface,
+      bottom and shore are not modelled.
+\item Far field: the formula is meant for distances much larger than the source
+      size ($u\to\infty$ at $r\to0$ is a sign that the point model fails there)
+      and not much larger than the depth $H$ (beyond that the spreading becomes
+      horizontal and the $1/r$ law turns into a logarithmic one).
+\end{itemize}
+
+\subsubsection{A source in a current}
+
+A uniform current $\vec v$ adds transport by the water, $\vec j=u\vec v-D\operatorname{grad}u$:
+\[
+\frac{\partial u}{\partial t}+\vec v\cdot\operatorname{grad}u=D\,\Delta u+q .
+\tag{6}
+\]
+For a steady point source the solution is
+\[
+u=u_\infty+\frac{Q}{4\pi D\,r}\exp\!\Bigl[-\frac{r}{\ell}\,(1-\cos\theta)\Bigr],\qquad
+\ell=\frac{2D}{v},
+\]
+where $\theta$ is the angle between the current and the direction from the source
+to the sample ($\theta=0$ downstream, the factor is 1; upstream it is $e^{-2r/\ell}$).
+Since $r\cos\theta=\hat v\cdot(\vec r_k-\vec r_i)$ and $1/\ell=|\vec\kappa|$, the field
+of $N$ sources in a horizontal current $\vec\kappa=(\kappa_x,\kappa_y,0)$ is
+\begin{equation}
+u_T(\vec r_k)=u_\infty+\sum_{i=1}^{N}\frac{w_i}{r_{ki}}
+\exp\!\bigl[\kappa_x(x_k-x_i)+\kappa_y(y_k-y_i)-|\vec\kappa|\,r_{ki}\bigr].
+\tag{7}
+\end{equation}
+The current is the same for all sources, so $\kappa_x,\kappa_y$ are properties of the
+lake, not of a source; $\vec\kappa=0$ gives equation~(4). The current matters only at
+distances $r$ of the order of $\ell$ or more (for $D=10^{-2}$~m$^2$/s and $v=2$~mm/s: $\ell=10$~m).
+Again only the ratios $w=Q/(4\pi D)$ and $\kappa=v/(2D)$ are determined.
+
+\subsubsection{Extended sources (explained, not used)}
+
+A real source has a size, and its far field is a series
+$u-u_\infty=\frac1{4\pi D}\bigl[\frac{m_0}{r}+\frac{m_1\cos\theta}{r^2}+
+\frac{m_2(3\cos^2\theta-1)/2}{r^3}+\dots\bigr]$ (point, dipole, quadrupole, \dots;
+$m_0=Q$). These terms matter only at $r\sim a$ (source size), and each adds one more
+parameter per source. In a numerical test (two sources with a vertical dipole term,
+geometry of the synthetic lakes) the fit reached a small misfit but with the source
+depth wrong by 19~m and $m_1$ wrong by $10^4$: for surveys at $z=1\dots10$~m the dipole
+term is almost degenerate with depth and strength. These corrections are therefore
+\emph{not used}. (The lecture's $z$ axis points up and ours points down, so $\cos\theta$ in
+the dipole term changes sign; equation~(7) is for a horizontal current and is not affected.)
+
+\subsubsection{In short}
+
+\begin{center}
+\fcolorbox{expcolor}{expcolor!8}{\parbox{0.93\linewidth}{\small
+\textbf{The working model.}
+\begin{itemize}\itemsep=0pt
+\item Field of $N$ point sources: equation~(4); in a uniform horizontal current:
+      equation~(7).
+\item Unknowns: the background $u_\infty$ -- a parameter of the system like all the
+      others, found from the same measurements --, for each source its position and
+      strength $w_i$, and (with a current) $\kappa_x,\kappa_y$. $N$ itself is also unknown.
+\item Determined by data: $w=Q/(4\pi D)$ and $\kappa=v/(2D)$ -- never $Q$, $D$, $v$ alone.
+\item Criterion: least squares, equation~(5).
+\item Valid for: a stationary state, uniform water, distances well above the source
+      size; the input is a concentration-like quantity.
+\end{itemize}}}
+\end{center}
+
+\subsection{Triangulation (Delaunay)}
+
+The isolines are computed from the measured values on a \emph{triangulation} of the
+sample points: the points $(x_k,y_k)$ are joined into non-overlapping triangles that cover
+the surveyed area. Many triangulations of the same points exist; the one used is the
+\emph{Delaunay} triangulation. Its defining property: the circle through the three
+corners of any triangle contains no other sample point. For a quadrilateral split by a
+diagonal this selects the diagonal whose two triangles both have an empty circle, which is
+the one that avoids the thin triangle.
+
+\begin{itemize}
+\item \textbf{Compact triangles.} Among all triangulations of the same points it maximises
+      the smallest angle, so it has the fewest thin slivers. This matters because the value
+      is assumed to change linearly inside a triangle, which is a good approximation only
+      on compact triangles.
+\item \textbf{Unique and cheap.} For points in general position the result is unique, so the
+      same data always give the same isolines. The cost grows like $n\log n$, and $n$
+      points give about $2n$ triangles.
+\item \textbf{Geometry only.} It uses the positions $(x,y)$ and never the measured values.
+\item \textbf{Computed by} \path{scipy.spatial.Delaunay} (the Qhull library); the triangles
+      are returned as an array of point indices, one row of three per triangle.
+\end{itemize}
+
+\noindent Behaviour that matters for this project:
+\begin{itemize}
+\item \textbf{It covers the convex hull.} For a concave lake, long triangles bridge a bay
+      and the isolines would cross the land. They are removed by dropping every triangle
+      whose longest edge exceeds a chosen length; the length depends on the survey pattern.
+\item \textbf{Boat tracks give uneven spacing.} Points are dense along a track and far
+      apart between tracks, so the triangles between neighbouring tracks are long and
+      narrow. The isoline there is a straight-line interpolation: a guess where nothing
+      was measured.
+\item \textbf{Special cases.} Repeated positions (the boat standing still) are ignored. On
+      a perfect grid four corners lie on one circle and either diagonal is valid; one is
+      picked. If all points lie on one line there are no triangles (an error), which does
+      not happen with real surveys.
+\end{itemize}
+
+\subsection{How the isolines are built}
+
+An isoline at level $L$ is the curve along which the value equals $L$. Because the value is
+assumed to change linearly inside each triangle, the curve consists of straight pieces, one
+for every triangle that it crosses:
+
+\begin{enumerate}
+\item \textbf{Mark} every sample point as \emph{above} (value $\ge L$) or \emph{below}.
+\item \textbf{Find the crossed triangles.} A triangle whose three corners are not all
+      marked alike is crossed. It has exactly two \emph{crossed edges}: edges with one
+      corner above and one below. Triangles with three equal marks are skipped.
+\item \textbf{Crossing point on a crossed edge} from $P_1$ (value $v_1$) to $P_2$ (value
+      $v_2$): the point where the linear value equals $L$,
+      \[ P=P_1+t\,(P_2-P_1),\qquad t=\frac{L-v_1}{v_2-v_1}. \]
+      It is computed once per edge and shared by the two triangles that meet at that edge.
+\item \textbf{Segment.} Each crossed triangle gives one straight segment between its two
+      crossing points.
+\item \textbf{Chain.} Segments that share an end point are joined into polylines. A chain
+      that begins at an open end (a crossing point with one neighbour) is an open line: it
+      ends at the border of the surveyed area or at a removed triangle. The others close
+      into loops, and the first point is repeated at the end.
+\item \textbf{Smooth (optional).} A smoothing spline through a polyline for a nicer picture;
+      it is cosmetic, the raw polyline is already a correct isoline.
+\end{enumerate}
+
+\noindent The result for one level is a list of polylines, each an array of $(x,y)$ points.
+A level can give several lines (for example one loop around each hotspot) or none (a level
+outside the range of the data). The levels are chosen by the caller. Giving the values of the
+fitted model instead of the measured values produces the isolines of the fitted field.
+Numbers for every step are in Appendix~A.4 and A.5.
 
 \end{document}
